@@ -205,10 +205,18 @@ function PackageCard({ pkg, index, onCampaignExpire }) {
   const activePlan = hasPlanTabs ? plans[activePlanIdx] : null;
   const planBadgeStyle = activePlan?.badge ? (PLAN_BADGE_COLORS[activePlan.badgeColor] || PLAN_BADGE_COLORS.green) : null;
 
+  // "highlight: true" olan özellik girdileri checklist'e karışmaz — kartın
+  // üstünde, alt başlığın hemen altında ayrı bir rozet/çip satırında gösterilir
+  // (ör. "TYT & AYT Desteği"). Her normal checklist maddesi de kendi yanında
+  // küçük, ikincil bir etiket taşıyabilir (ör. "Görüntülü Görüşme ile") —
+  // "tag" alanı, label'dan ayrı stillenebilsin diye ayrı tutuluyor.
+  const includedFeatures = Array.isArray(pkg.features) ? pkg.features.filter((f) => f.included) : [];
+  const highlightChips = includedFeatures.filter((f) => f.highlight);
+  const checklistSource = includedFeatures.filter((f) => !f.highlight);
   const allFeatures =
-    pkg.features && pkg.features.filter((f) => f.included).length >= 3
-      ? pkg.features.filter((f) => f.included).map((f) => f.label)
-      : STATIC_FEATURES;
+    checklistSource.length >= 3
+      ? checklistSource.map((f) => ({ label: f.label, tag: f.tag || null }))
+      : STATIC_FEATURES.map((label) => ({ label, tag: null }));
   const shownFeatures = expanded ? allFeatures : allFeatures.slice(0, FEATURES_VISIBLE);
   const remaining = allFeatures.length - FEATURES_VISIBLE;
 
@@ -265,9 +273,27 @@ function PackageCard({ pkg, index, onCampaignExpire }) {
 
       <h3 className="font-fredoka font-bold text-page-navy text-xl leading-snug mb-1.5 pr-2">{pkg.name}</h3>
       {pkg.subtitle && (
-        <p className="font-nunito text-[#64748b] text-sm leading-snug mb-4">{pkg.subtitle}</p>
+        <p className="font-nunito text-[#64748b] text-sm leading-snug mb-3">{pkg.subtitle}</p>
       )}
       {!pkg.subtitle && <div className="mb-2.5" />}
+
+      {highlightChips.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mb-4">
+          {highlightChips.map((chip, i) => (
+            <span
+              key={i}
+              className="inline-flex items-center font-nunito font-bold text-[11px] px-2.5 py-1 rounded-full"
+              style={
+                i % 2 === 0
+                  ? { background: "var(--color-brand-light)", color: "var(--color-brand)" }
+                  : { background: "#F4F2FA", color: "#6B6B8A" }
+              }
+            >
+              {chip.label}
+            </span>
+          ))}
+        </div>
+      )}
 
       {hasPlanTabs && (
         <div className="flex gap-1 rounded-full p-1 mb-4" style={{ background: "#F4F2FA" }}>
@@ -314,7 +340,17 @@ function PackageCard({ pkg, index, onCampaignExpire }) {
             >
               ✓
             </span>
-            <span className="font-nunito font-semibold text-[13px] text-[#334155] leading-snug">{f}</span>
+            <span className="font-nunito font-semibold text-[13px] text-[#334155] leading-snug">
+              {f.label}
+              {f.tag && (
+                <span
+                  className="inline-block font-nunito font-bold text-[10px] ml-1.5 px-2 py-0.5 rounded-full align-middle"
+                  style={{ background: "#F1EFF8", color: "#8B87A6" }}
+                >
+                  {f.tag}
+                </span>
+              )}
+            </span>
           </div>
         ))}
       </div>

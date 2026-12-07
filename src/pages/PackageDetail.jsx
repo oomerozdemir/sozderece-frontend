@@ -113,9 +113,13 @@ const PackageDetail = () => {
     setActiveIndex(activeIndex === index ? null : index);
   };
 
-  const features = (Array.isArray(selected.features) ? selected.features : []).map((f) =>
+  const allFeatureEntries = (Array.isArray(selected.features) ? selected.features : []).map((f) =>
     typeof f === "string" ? { label: f, included: true } : f
   );
+  // PricingSection.jsx ile aynı kural: "highlight: true" girdiler checklist'e
+  // değil, üstteki ayrı çip satırına gider.
+  const highlightChips = allFeatureEntries.filter((f) => f.included && f.highlight);
+  const features = allFeatureEntries.filter((f) => !f.highlight);
 
   const defaultFaq = [
     { title: "Ödeme güvenli mi?", content: "Evet, tüm ödemeler Paytr altyapısı ile korunmaktadır." },
@@ -402,6 +406,23 @@ const PackageDetail = () => {
               <div className="font-fredoka font-bold text-page-navy text-base mb-4" style={{ letterSpacing: 0.3 }}>
                 Pakete Dahil…
               </div>
+              {highlightChips.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mb-4">
+                  {highlightChips.map((chip, i) => (
+                    <span
+                      key={i}
+                      className="inline-flex items-center font-nunito font-bold text-[11px] px-2.5 py-1 rounded-full"
+                      style={
+                        i % 2 === 0
+                          ? { background: "var(--color-brand-light)", color: "var(--color-brand)" }
+                          : { background: "#fff", color: "#6B6B8A" }
+                      }
+                    >
+                      {chip.label}
+                    </span>
+                  ))}
+                </div>
+              )}
               <ul className="list-none flex flex-col gap-2.5">
                 {features.map((f, i) => (
                   <li
@@ -418,7 +439,17 @@ const PackageDetail = () => {
                       ? <FaCheckCircle className="flex-shrink-0 mt-0.5" style={{ opacity: 0.8 }} />
                       : <FaTimesCircle className="flex-shrink-0 mt-0.5" style={{ opacity: 0.5 }} />
                     }
-                    {f.label}
+                    <span>
+                      {f.label}
+                      {f.tag && (
+                        <span
+                          className="inline-block font-nunito font-bold text-[10px] ml-1.5 px-2 py-0.5 rounded-full align-middle"
+                          style={{ background: "rgba(255,255,255,0.6)", color: "inherit" }}
+                        >
+                          {f.tag}
+                        </span>
+                      )}
+                    </span>
                   </li>
                 ))}
               </ul>
