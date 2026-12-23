@@ -6,6 +6,8 @@ import axios from "../utils/axios";
 import CountdownPricingBanner from "./CountdownPricingBanner";
 import CampaignCountdown from "./CampaignCountdown";
 import useCampaignCountdown from "../hooks/useCampaignCountdown";
+// KAMPANYA: yilbasi-2027
+import useYilbasiKampanyasi from "../hooks/useYilbasiKampanyasi";
 import { toYouTubeEmbed } from "../utils/youtube";
 import {
   isPromoActive,
@@ -86,7 +88,7 @@ function durationNote(_pkg, activePlan) {
   return null;
 }
 
-function PriceDisplay({ pkg, activePlan, onCampaignExpire }) {
+function PriceDisplay({ pkg, activePlan, onCampaignExpire, showCountdown = true }) {
   // Hook, Rules of Hooks uyumu için koşulsuz en üstte çağrılıyor — kampanya
   // aktif değilken remainingSeconds null geçiliyor, hook da null döndürüyor.
   const countdown = useCampaignCountdown({
@@ -117,9 +119,11 @@ function PriceDisplay({ pkg, activePlan, onCampaignExpire }) {
             {activePlan.campaignLabel || "Kampanya"}
             {savingsTL > 0 ? ` · ${savingsTL.toLocaleString("tr-TR")} TL avantaj` : ""}
           </span>
-          <div className="mt-3">
-            <CampaignCountdown countdown={countdown} campaignLabel={activePlan.campaignLabel} size="md" />
-          </div>
+          {showCountdown && (
+            <div className="mt-3">
+              <CampaignCountdown countdown={countdown} campaignLabel={activePlan.campaignLabel} size="md" />
+            </div>
+          )}
         </div>
       );
     }
@@ -196,7 +200,7 @@ function PriceDisplay({ pkg, activePlan, onCampaignExpire }) {
   );
 }
 
-function PackageCard({ pkg, index, onCampaignExpire }) {
+function PackageCard({ pkg, index, onCampaignExpire, yilbasiCampaign }) {
   const [activePlanIdx, setActivePlanIdx] = useState(0);
   const [expanded, setExpanded] = useState(false);
 
@@ -240,6 +244,14 @@ function PackageCard({ pkg, index, onCampaignExpire }) {
   // eklemeye gerek yok, mevcut `badge` alanı zaten bunun için var.
   const featured = !!pkg.badge;
 
+  // KAMPANYA: yilbasi-2027 — bu plan spesifik olarak yılbaşı kampanyasındaysa
+  // (campaignLabel eşleşmesiyle ayırt edilir; başka bir plan-seviyesi kampanya
+  // — ör. gelecekteki bir "Kasım İndirimi" — bundan etkilenmez) rozet amber
+  // olur ve bitiş tarihini de gösterir; sayaç ise config'teki showCountdown'a
+  // (varsayılan kapalı) bağlıdır.
+  const isYilbasiPlan = activePlan?.campaignActive && activePlan.campaignLabel === "Yeni yıl fiyatı";
+  const showCountdown = isYilbasiPlan ? !!yilbasiCampaign?.showCountdown : true;
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 24 }}
@@ -265,9 +277,16 @@ function PackageCard({ pkg, index, onCampaignExpire }) {
       {activePlan?.campaignActive && (
         <span
           className="absolute -top-3 left-7 font-fredoka font-bold text-[12px] px-3 py-1.5 rounded-full whitespace-nowrap"
-          style={{ background: "#17252D", color: "#E4F7F8", boxShadow: "0 4px 12px rgba(23,37,45,0.3)" }}
+          style={
+            isYilbasiPlan
+              ? { background: "#F5A623", color: "#1C1B8A", boxShadow: "0 4px 12px rgba(245,166,35,0.35)" }
+              : { background: "#17252D", color: "#E4F7F8", boxShadow: "0 4px 12px rgba(23,37,45,0.3)" }
+          }
         >
           {activePlan.campaignLabel || "Kampanya"}
+          {isYilbasiPlan && activePlan.campaignEndsAt
+            ? ` · ${new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long" }).format(new Date(activePlan.campaignEndsAt))}'a kadar`
+            : ""}
         </span>
       )}
 
@@ -314,7 +333,7 @@ function PackageCard({ pkg, index, onCampaignExpire }) {
         </div>
       )}
 
-      <PriceDisplay pkg={pkg} activePlan={activePlan} onCampaignExpire={onCampaignExpire} />
+      <PriceDisplay pkg={pkg} activePlan={activePlan} onCampaignExpire={onCampaignExpire} showCountdown={showCountdown} />
 
       {planBadgeStyle && (
         <span
@@ -404,6 +423,8 @@ export default function PricingSection({ packages: packagesProp, onPackagesRefet
   const [tab, setTab] = useState("yks");
   const [ownPackages, setOwnPackages] = useState([]);
   const [video, setVideo] = useState(null);
+  // KAMPANYA: yilbasi-2027
+  const yilbasiCampaign = useYilbasiKampanyasi();
 
   // Tek URL kaynağı: paylaşılan axios instance (bkz. utils/axios.js) —
   // önceden burada process.env.REACT_APP_API_URL ile ham fetch kullanılıyordu,
@@ -542,7 +563,7 @@ export default function PricingSection({ packages: packagesProp, onPackagesRefet
             {visible.length > 0 ? (
               <div className="pkg-grid">
                 {visible.map((pkg, i) => (
-                  <PackageCard key={pkg.slug} pkg={pkg} index={i} onCampaignExpire={refetchPackages} />
+                  <PackageCard key={pkg.slug} pkg={pkg} index={i} onCampaignExpire={refetchPackages} yilbasiCampaign={yilbasiCampaign} />
                 ))}
               </div>
             ) : (

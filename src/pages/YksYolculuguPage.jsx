@@ -148,7 +148,6 @@ export default function YksYolculuguPage() {
   const [content, setContent] = useState(null);
   const [yksPackage, setYksPackage] = useState(null);
   const { cart, addToCart, removeFromCart } = useCart();
-  const [quota, setQuota] = useState({ remainingQuota: null });
   const [showSticky, setShowSticky] = useState(false);
   const [stickyHidden, setStickyHidden] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", grade: "", message: "" });
@@ -160,7 +159,6 @@ export default function YksYolculuguPage() {
 
   useEffect(() => {
     axios.get("/api/yks-content").then((r) => setContent(r.data)).catch(() => setContent(STATIC_FALLBACK));
-    axios.get("/api/settings/yks").then((r) => setQuota(r.data)).catch(() => {});
     // Fiyat, admin panelinde ayrıca elle girilen içerik metni yerine gerçek
     // paket fiyatından (AdminPackagePage'de yönetilen) okunur — böylece paket
     // fiyatı değiştiğinde bu sayfa da otomatik güncellenir, iki ayrı yerde
@@ -247,7 +245,20 @@ export default function YksYolculuguPage() {
   const normalPriceNum = campaignPlan?.unitPrice ? Math.round(campaignPlan.unitPrice / 100) : Number(price) || null;
   const displayPrice = campaignPriceNum != null ? String(campaignPriceNum) : price;
   const displayOldPrice = campaignPriceNum != null ? String(normalPriceNum) : null;
-  const remaining = quota.remainingQuota;
+  // KAMPANYA: yilbasi-2027 — "yer kaldı" kontenjan satırları kalıcı olarak
+  // kaldırıldı (kampanyadan bağımsız bir admin ayarıydı); bu kampanya
+  // aktifken yerlerine aynı veri kaynağından (campaignPlan) okunan bir
+  // yılbaşı fiyatı satırı geliyor, kampanya bitince kendiliğinden kaybolur.
+  const isYilbasiCampaign = campaignActive && campaignPlan?.campaignLabel === "Yeni yıl fiyatı";
+  const yilbasiEndText = isYilbasiCampaign && campaignPlan.campaignEndsAt
+    ? (() => {
+        const d = new Date(campaignPlan.campaignEndsAt);
+        const dayMonth = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long" }).format(d);
+        const weekday = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", weekday: "long" }).format(d);
+        const time = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(d);
+        return `${dayMonth} ${weekday} ${time}'a kadar`;
+      })()
+    : "";
   const hero = content.hero || {};
   const painPoints = content.painPoints || {};
   const howItWorks = content.howItWorks || {};
@@ -309,10 +320,10 @@ export default function YksYolculuguPage() {
               <span style={{ color: "var(--color-brand-on-dark)" }}>Dinamik Planlama</span>
             </p>
 
-            {remaining !== null && remaining > 0 && (
+            {isYilbasiCampaign && (
               <div className="flex justify-center mb-8">
-                <span className="font-nunito font-bold text-xs px-4 py-1.5 rounded-full border" style={{ background: "rgba(239,68,68,0.12)", borderColor: "rgba(239,68,68,0.3)", color: "#fca5a5" }}>
-                  🔥 Sadece {remaining} yer kaldı
+                <span className="font-nunito font-bold text-xs px-4 py-1.5 rounded-full border" style={{ background: "rgba(245,166,35,0.14)", borderColor: "rgba(245,166,35,0.35)", color: "#F5A623" }}>
+                  Yeni yıl fiyatı · {yilbasiEndText}
                 </span>
               </div>
             )}
@@ -521,7 +532,7 @@ export default function YksYolculuguPage() {
             </motion.div>
 
             {socialProof.stats?.length > 0 && (
-              <div className="grid gap-5 mb-12 max-[640px]:grid-cols-2" style={{ gridTemplateColumns: `repeat(${Math.min(socialProof.stats.length + (remaining > 0 ? 1 : 0), 4)}, minmax(0,1fr))` }}>
+              <div className="grid gap-5 mb-12 max-[640px]:grid-cols-2" style={{ gridTemplateColumns: `repeat(${Math.min(socialProof.stats.length, 4)}, minmax(0,1fr))` }}>
                 {socialProof.stats.map((s, i) => (
                   <motion.div key={i} {...fadeUp} transition={{ delay: i * 0.1 }}
                     whileHover={{ scale: 1.03 }}
@@ -530,14 +541,6 @@ export default function YksYolculuguPage() {
                     <div className="font-nunito font-bold text-sm text-[#64748b]">{s.label}</div>
                   </motion.div>
                 ))}
-                {remaining !== null && remaining > 0 && (
-                  <motion.div {...fadeUp} transition={{ delay: (socialProof.stats?.length || 0) * 0.1 }}
-                    whileHover={{ scale: 1.03 }}
-                    className="rounded-2xl p-6 border text-center shadow-sm" style={{ background: "var(--color-dark)", borderColor: "var(--color-dark)" }}>
-                    <div className="font-fredoka font-bold mb-1" style={{ fontSize: "clamp(28px,3vw,40px)", color: "var(--color-brand-on-dark)" }}>{remaining}</div>
-                    <div className="font-nunito font-bold text-sm text-white/50">yer kaldı</div>
-                  </motion.div>
-                )}
               </div>
             )}
 
@@ -741,9 +744,9 @@ export default function YksYolculuguPage() {
               {offer.title || "YKS'ye Kadar Yanındayız"}
             </h2>
             <p className="font-nunito font-bold text-white/45 text-sm mt-2">{offer.subtitle || "Planını seç, hemen başla."}</p>
-            {remaining !== null && remaining > 0 && (
-              <div className="inline-flex items-center gap-1.5 rounded-full px-4 py-1 font-nunito font-bold text-xs mt-4 border" style={{ background: "rgba(239,68,68,0.18)", borderColor: "rgba(239,68,68,0.35)", color: "#fca5a5" }}>
-                🔥 Sadece {remaining} yer kaldı
+            {isYilbasiCampaign && (
+              <div className="inline-flex items-center gap-1.5 rounded-full px-4 py-1 font-nunito font-bold text-xs mt-4 border" style={{ background: "rgba(245,166,35,0.18)", borderColor: "rgba(245,166,35,0.4)", color: "#F5A623" }}>
+                Yeni yıl fiyatı · {yilbasiEndText}
               </div>
             )}
           </motion.div>
@@ -949,7 +952,7 @@ export default function YksYolculuguPage() {
         <div className="fixed bottom-0 left-0 right-0 z-50 p-4 border-t" style={{ background: "rgba(23,37,45,0.95)", backdropFilter: "blur(16px)", borderColor: "rgba(255,255,255,0.08)" }}>
           <div className="max-w-lg mx-auto flex items-center justify-between gap-4">
             <div className="font-nunito font-bold text-sm text-white flex items-center gap-2">
-              {remaining !== null && remaining > 0 && <span style={{ color: "#ef4444" }}>🔥 {remaining} yer kaldı ·</span>}
+              {isYilbasiCampaign && <span style={{ color: "#F5A623" }}>Yeni yıl fiyatı ·</span>}
               <span className="text-white/45">₺{displayPrice} / 4 haftalık program</span>
             </div>
             <button onClick={scrollToOffer} className="font-fredoka font-bold text-sm px-6 py-2.5 rounded-full transition-all hover:scale-105 whitespace-nowrap" style={{ background: "var(--color-brand)", color: "#FFFFFF", boxShadow: "0 4px 12px rgba(14,124,136,0.35)" }}>

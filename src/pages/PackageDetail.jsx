@@ -21,6 +21,8 @@ import { isPromoActive, formatPromoEndDate, isExamPriceActive, getExamPrice, get
 import { toYouTubeEmbed } from "../utils/youtube";
 import CampaignCountdown from "../components/CampaignCountdown";
 import useCampaignCountdown from "../hooks/useCampaignCountdown";
+// KAMPANYA: yilbasi-2027
+import useYilbasiKampanyasi from "../hooks/useYilbasiKampanyasi";
 
 const BADGE_COLORS = {
   green:  "bg-[#dcfce7] text-[#166534]",
@@ -90,6 +92,8 @@ const PackageDetail = () => {
     remainingSeconds: activePlan?.campaignActive ? activePlan.remainingSeconds : null,
     onExpire: refetchPackages,
   });
+  // KAMPANYA: yilbasi-2027
+  const yilbasiCampaign = useYilbasiKampanyasi();
 
   if (!selected) return null;
 
@@ -143,6 +147,10 @@ const PackageDetail = () => {
   // Plan-seviyesi kampanya — PricingSection.jsx#PriceDisplay ile AYNI mantık,
   // aktiflik kararı sadece activePlan.campaignActive'e bağlı (backend'den).
   const activePlanCampaign = !!activePlan?.campaignActive;
+  // KAMPANYA: yilbasi-2027 — campaignLabel eşleşmesiyle bu plan özelinde
+  // ayırt edilir, başka bir plan-seviyesi kampanyayı etkilemez.
+  const isYilbasiPlan = activePlanCampaign && activePlan.campaignLabel === "Yeni yıl fiyatı";
+  const showCountdown = isYilbasiPlan ? !!yilbasiCampaign?.showCountdown : true;
 
   let displayPrice, strikethroughPrice, priceBadgeText, priceBadgeStyle, durationText, planBadge, planBadgeStyle;
   if (activePlanCampaign) {
@@ -151,8 +159,11 @@ const PackageDetail = () => {
     displayPrice = `${newPriceTL.toLocaleString("tr-TR")}₺`;
     durationText = activePlan.durationText || "";
     strikethroughPrice = oldPriceTL != null ? `${oldPriceTL.toLocaleString("tr-TR")}₺` : null;
-    priceBadgeText = activePlan.campaignLabel || "Kampanya";
-    priceBadgeStyle = "bg-[#17252D] text-[#E4F7F8]";
+    const endDateText = isYilbasiPlan && activePlan.campaignEndsAt
+      ? ` · ${new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long" }).format(new Date(activePlan.campaignEndsAt))}'a kadar`
+      : "";
+    priceBadgeText = (activePlan.campaignLabel || "Kampanya") + endDateText;
+    priceBadgeStyle = isYilbasiPlan ? "bg-[#F5A623] text-[#1C1B8A]" : "bg-[#17252D] text-[#E4F7F8]";
     planBadge = activePlan.badge || null;
     planBadgeStyle = BADGE_COLORS[activePlan.badgeColor] || BADGE_COLORS.green;
   } else if (activePlanDynamicExam) {
@@ -370,7 +381,7 @@ const PackageDetail = () => {
                     {priceBadgeText}
                   </span>
                 )}
-                {activePlanCampaign && (
+                {activePlanCampaign && showCountdown && (
                   <div className="mt-3">
                     <CampaignCountdown countdown={countdown} campaignLabel={activePlan.campaignLabel} size="lg" dark />
                   </div>

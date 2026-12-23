@@ -34,6 +34,10 @@ export default function HomepageCampaignBanner({ packages, onCampaignExpire }) {
   });
 
   if (!plan?.campaignActive) return null;
+  // KAMPANYA: yilbasi-2027 — site geneli özel şerit (YilbasiKampanyasiSeridi,
+  // Navbar'da) zaten gösteriyor; burada ikinci bir (tek-paketlik, eski
+  // tasarımlı) şerit tekrarı olmasın.
+  if (plan.campaignLabel === "Yeni yıl fiyatı") return null;
 
   const oldPriceTL = plan.unitPrice != null ? Math.round(plan.unitPrice / 100) : null;
   const newPriceTL = Math.round(plan.campaignUnitPrice / 100);

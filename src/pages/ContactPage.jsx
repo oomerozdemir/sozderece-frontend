@@ -7,6 +7,8 @@ import Footer from "../components/Footer";
 import TopBar from "../components/TopBar";
 import Navbar from "../components/navbar";
 import Seo from "../components/Seo";
+// KAMPANYA: yilbasi-2027
+import useYilbasiKampanyasi from "../hooks/useYilbasiKampanyasi";
 
 // İkonlar
 import {
@@ -133,6 +135,8 @@ const IletisimPage = () => {
   });
 
   const [loading, setLoading] = useState(false);
+  // KAMPANYA: yilbasi-2027
+  const yilbasiCampaign = useYilbasiKampanyasi();
   const [successMsg, setSuccessMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [blockedSlots, setBlockedSlots] = useState(new Set());
@@ -750,6 +754,12 @@ const IletisimPage = () => {
                             {loading ? "Gönderiliyor..." : "Randevu Talebi Oluştur"}
                           </button>
                         </div>
+                        {/* KAMPANYA: yilbasi-2027 */}
+                        {yilbasiCampaign?.active && yilbasiCampaign?.showFormNote && (
+                          <p className="font-nunito text-xs text-center mt-3" style={{ color: "#64748b" }}>
+                            Görüşmeyi 4 Ocak'a kadar yapanlar yeni yıl fiyatından yararlanır.
+                          </p>
+                        )}
                       </form>
                     )}
                   </motion.div>

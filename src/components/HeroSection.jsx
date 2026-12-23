@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { scrollToId } from "../utils/scrollToId";
+// KAMPANYA: yilbasi-2027
+import useYilbasiKampanyasi from "../hooks/useYilbasiKampanyasi";
 import { motion, AnimatePresence } from "framer-motion";
 import { FaClipboardList, FaChartLine, FaChevronLeft, FaChevronRight, FaPlay, FaPause } from "react-icons/fa";
 
@@ -106,6 +108,11 @@ function MobileMechanism() {
 // SLAYT 1 — Varsayılan (YKS + LGS genel)
 // ══════════════════════════════════════════════
 function DefaultSlide() {
+  // KAMPANYA: yilbasi-2027 — sadece bu (genel tanıtım/1.) slaytta gösterilir.
+  const yilbasiCampaign = useYilbasiKampanyasi();
+  const yilbasiEndText = yilbasiCampaign?.active && yilbasiCampaign?.endsAt
+    ? new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long" }).format(new Date(yilbasiCampaign.endsAt))
+    : null;
   const trustPoints = ["500+ Öğrenciyle Deneyim", "Sınava Kadar Koçluk Desteği"];
   const weeklyItems = [
     { text: "Matematik", done: true },
@@ -156,6 +163,12 @@ function DefaultSlide() {
           Kişisel Rota <span style={{ color: TEXT_40 }}>→</span> İlerleme Takibi <span style={{ color: TEXT_40 }}>→</span> Dinamik Planlama
         </motion.p>
         <MobileMechanism />
+
+        {yilbasiEndText && (
+          <div className="font-nunito font-bold text-[12px] mb-2" style={{ color: "#F5A623" }}>
+            Yeni yıl fiyatı {yilbasiEndText}'a kadar
+          </div>
+        )}
 
         <HeroCtas className="mb-8" />
 

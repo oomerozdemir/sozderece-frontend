@@ -4,6 +4,8 @@ import { SHOW_OGRETMEN } from "../config/features";
 import useCart from "../hooks/useCart";
 import axios from "../utils/axios";
 import { scrollToId } from "../utils/scrollToId";
+// KAMPANYA: yilbasi-2027
+import YilbasiKampanyasiSeridi from "./YilbasiKampanyasiSeridi";
 import {
   FaShoppingCart,
   FaUser,
@@ -122,7 +124,10 @@ export default function Navbar() {
 
 
   return (
-    <nav
+    <>
+      {/* KAMPANYA: yilbasi-2027 */}
+      <YilbasiKampanyasiSeridi />
+      <nav
       className={`w-full h-16 sticky top-0 z-[1000] flex items-center justify-center transition-all duration-300 max-[960px]:h-14 ${
         scrolled
           ? "bg-[rgba(13,10,46,0.97)] backdrop-blur-md shadow-[0_2px_20px_rgba(0,0,0,0.35)]"
@@ -327,6 +332,7 @@ export default function Navbar() {
           </a>
         </div>
       </div>
-    </nav>
+      </nav>
+    </>
   );
 }

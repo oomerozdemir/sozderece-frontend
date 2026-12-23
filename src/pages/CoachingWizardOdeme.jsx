@@ -832,6 +832,12 @@ export default function CoachingWizardOdeme() {
                       label="Bu fiyatın bitmesine"
                       size="sm"
                     />
+                    {/* KAMPANYA: yilbasi-2027 */}
+                    {activePlan.campaignLabel === "Yeni yıl fiyatı" && (
+                      <p className="font-nunito text-[11px] mt-2" style={{ color: "#0B6976" }}>
+                        Yeni yıl fiyatı ilk 4 hafta için geçerlidir.
+                      </p>
+                    )}
                   </div>
                 )}
 
