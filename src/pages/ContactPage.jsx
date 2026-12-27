@@ -757,7 +757,7 @@ const IletisimPage = () => {
                         {/* KAMPANYA: yilbasi-2027 */}
                         {yilbasiCampaign?.active && yilbasiCampaign?.showFormNote && (
                           <p className="font-nunito text-xs text-center mt-3" style={{ color: "#64748b" }}>
-                            Görüşmeyi 4 Ocak'a kadar yapanlar yeni yıl fiyatından yararlanır.
+                            Görüşmeyi 31 Aralık'a kadar yapanlar yeni yıl fiyatından yararlanır.
                           </p>
                         )}
                       </form>
