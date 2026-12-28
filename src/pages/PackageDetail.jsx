@@ -23,6 +23,11 @@ import CampaignCountdown from "../components/CampaignCountdown";
 import useCampaignCountdown from "../hooks/useCampaignCountdown";
 // KAMPANYA: yilbasi-2027
 import useYilbasiKampanyasi from "../hooks/useYilbasiKampanyasi";
+// SINAVA-KADAR: 2027
+import useSinavaKadar2027 from "../hooks/useSinavaKadar2027";
+
+// SINAVA-KADAR: 2027
+const isSinavaKadarLabel = (label) => label === "Sınava Kadar" || label === "LGS'ye Kadar";
 
 const BADGE_COLORS = {
   green:  "bg-[#dcfce7] text-[#166534]",
@@ -85,15 +90,21 @@ const PackageDetail = () => {
   // Rules of Hooks: hook'un her render'da çağrılması gerekiyor, aşağıdaki
   // "if (!selected) return null"'dan ÖNCE — bu yüzden selected henüz
   // yokken de güvenli olsun diye optional chaining ile hesaplanıyor.
-  const plans = Array.isArray(selected?.plans) ? selected.plans : [];
+  // KAMPANYA: yilbasi-2027
+  const yilbasiCampaign = useYilbasiKampanyasi();
+  // SINAVA-KADAR: 2027
+  const sinavaKadar = useSinavaKadar2027();
+  const allPlans = Array.isArray(selected?.plans) ? selected.plans : [];
+  // SINAVA-KADAR: 2027 — 1 Mayıs 2027'den itibaren ("unavailable" fazı) bu
+  // plan artık satın alınamaz; sekmesi de kendiliğinden kaybolur, deploy
+  // gerekmez.
+  const plans = sinavaKadar?.phase === "unavailable" ? allPlans.filter((p) => !isSinavaKadarLabel(p.label)) : allPlans;
   const hasPlanTabs = plans.length > 1;
   const activePlan = hasPlanTabs ? plans[activePlanIdx] : null;
   const countdown = useCampaignCountdown({
     remainingSeconds: activePlan?.campaignActive ? activePlan.remainingSeconds : null,
     onExpire: refetchPackages,
   });
-  // KAMPANYA: yilbasi-2027
-  const yilbasiCampaign = useYilbasiKampanyasi();
 
   if (!selected) return null;
 
@@ -152,6 +163,23 @@ const PackageDetail = () => {
   const isYilbasiPlan = activePlanCampaign && activePlan.campaignLabel === "Yeni yıl fiyatı";
   const showCountdown = isYilbasiPlan ? !!yilbasiCampaign?.showCountdown : true;
 
+  // SINAVA-KADAR: 2027 — "tier" fazında (1 Oca - 30 Nis 2027), eski üstü
+  // çizili statik fiyat yerine gerçek karşılaştırmalı kademe fiyatı
+  // gösterilir (aşağıdaki JSX'te ayrı bir blok olarak — basit string'lerle
+  // ifade edilemeyecek kadar yapılı bir karşılaştırma kutusu gerektiriyor).
+  const showSinavaKadarBlock = isSinavaKadarLabel(activePlan?.label) && sinavaKadar?.phase === "tier";
+  const sinavaKadarNoteText = showSinavaKadarBlock
+    ? (() => {
+        const endDateText = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long" }).format(new Date(sinavaKadar.tier.endsAt));
+        return sinavaKadar.tier.nextMonthLabel
+          ? `Bu fiyat ${endDateText}'a kadar başlayanlar için geçerlidir. ${sinavaKadar.tier.nextMonthLabel}'de kalan süreye göre yeniden hesaplanır.`
+          : `Bu fiyat ${endDateText}'a kadar başlayanlar için geçerlidir. Bu tarihten sonra bu seçenek kapanır.`;
+      })()
+    : "";
+  const sinavaKadarIdx = plans.findIndex((p) => isSinavaKadarLabel(p.label));
+  const showSinavaKadarCrossSell =
+    hasPlanTabs && sinavaKadarIdx !== -1 && activePlanIdx !== sinavaKadarIdx && sinavaKadar?.phase === "tier";
+
   let displayPrice, strikethroughPrice, priceBadgeText, priceBadgeStyle, durationText, planBadge, planBadgeStyle;
   if (activePlanCampaign) {
     const oldPriceTL = activePlan.unitPrice != null ? Math.round(activePlan.unitPrice / 100) : null;
@@ -164,6 +192,16 @@ const PackageDetail = () => {
       : "";
     priceBadgeText = (activePlan.campaignLabel || "Kampanya") + endDateText;
     priceBadgeStyle = isYilbasiPlan ? "bg-[#F5A623] text-[#1C1B8A]" : "bg-[#17252D] text-[#E4F7F8]";
+    planBadge = activePlan.badge || null;
+    planBadgeStyle = BADGE_COLORS[activePlan.badgeColor] || BADGE_COLORS.green;
+  } else if (showSinavaKadarBlock) {
+    // SINAVA-KADAR: 2027 — taksit/karşılaştırma/not metinleri bu değişkenlerle
+    // değil, aşağıdaki JSX'teki ayrı bloğuyla gösterilir.
+    displayPrice = `${sinavaKadar.tier.priceTL.toLocaleString("tr-TR")}₺`;
+    durationText = activePlan.durationText || "";
+    strikethroughPrice = null;
+    priceBadgeText = null;
+    priceBadgeStyle = "";
     planBadge = activePlan.badge || null;
     planBadgeStyle = BADGE_COLORS[activePlan.badgeColor] || BADGE_COLORS.green;
   } else if (activePlanDynamicExam) {
@@ -221,6 +259,8 @@ const PackageDetail = () => {
 
   const numericPrice = activePlanCampaign
     ? String(Math.round(activePlan.campaignUnitPrice / 100) || "0")
+    : showSinavaKadarBlock
+    ? String(sinavaKadar.tier.priceTL || "0")
     : activePlanDynamicExam
     ? String(getExamPrice(selected) || "0")
     : examActive
@@ -385,6 +425,36 @@ const PackageDetail = () => {
                   <div className="mt-3">
                     <CampaignCountdown countdown={countdown} campaignLabel={activePlan.campaignLabel} size="lg" dark />
                   </div>
+                )}
+                {/* SINAVA-KADAR: 2027 */}
+                {showSinavaKadarBlock && (
+                  <>
+                    <div className="font-nunito font-bold text-sm mt-1" style={{ color: "rgba(255,255,255,0.65)" }}>
+                      {sinavaKadar.tier.maxInstallment} taksite kadar
+                    </div>
+                    <div className="rounded-xl mt-3 p-3" style={{ background: "rgba(255,255,255,0.08)" }}>
+                      <div className="font-nunito text-xs leading-relaxed" style={{ color: "rgba(255,255,255,0.75)" }}>
+                        Aylık ödersen: {sinavaKadar.tier.maxInstallment} x {sinavaKadar.monthlyPriceTL.toLocaleString("tr-TR")} TL = {sinavaKadar.tier.monthlyEquivalentTL.toLocaleString("tr-TR")} TL
+                        <br />
+                        Sınava kadar paketle: {sinavaKadar.tier.priceTL.toLocaleString("tr-TR")} TL
+                        <br />
+                        <span className="font-bold text-lime">{sinavaKadar.tier.savingTL.toLocaleString("tr-TR")} TL daha az ödersin</span>
+                      </div>
+                    </div>
+                    <p className="font-nunito text-xs mt-2" style={{ color: "rgba(255,255,255,0.45)" }}>{sinavaKadarNoteText}</p>
+                    <p className="font-nunito font-bold text-xs mt-1" style={{ color: "rgba(255,255,255,0.55)" }}>Fiyatın sınava kadar sabit, her ay yenileme yok.</p>
+                  </>
+                )}
+                {/* SINAVA-KADAR: 2027 */}
+                {showSinavaKadarCrossSell && (
+                  <button
+                    type="button"
+                    onClick={() => setActivePlanIdx(sinavaKadarIdx)}
+                    className="block text-left font-nunito font-bold text-xs mt-2 border-none bg-transparent p-0 cursor-pointer hover:underline"
+                    style={{ color: "#D8FF4F" }}
+                  >
+                    Sınava kadar devam edeceksen ayda {sinavaKadar.tier.installmentMonthlyTL.toLocaleString("tr-TR")} TL'ye denk gelen paketi incele →
+                  </button>
                 )}
                 {examActive && (
                   <div className="flex items-center gap-2 mt-2 flex-wrap">

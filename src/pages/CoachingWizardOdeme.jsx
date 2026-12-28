@@ -22,6 +22,11 @@ import { getStoredVisitorId, getStoredSessionId } from "../components/VisitorTra
 import Footer from "../components/Footer";
 import CampaignCountdown from "../components/CampaignCountdown";
 import useCampaignCountdown from "../hooks/useCampaignCountdown";
+// SINAVA-KADAR: 2027
+import useSinavaKadar2027 from "../hooks/useSinavaKadar2027";
+
+// SINAVA-KADAR: 2027
+const isSinavaKadarLabel = (label) => label === "Sınava Kadar" || label === "LGS'ye Kadar";
 
 const WIZARD_STEPS = [{ label: "Alan" }, { label: "Paket" }, { label: "Ödeme" }];
 
@@ -51,7 +56,15 @@ const DEFAULT_SETTINGS = {
 // Ekranda gösterilen fiyatla (Paket adımındaki PackagePrice) tahsil edilen
 // fiyatın birebir aynı olmasını garanti eder — sınav/promosyon indirimi
 // gösterilip tam fiyat tahsil edilmesin diye.
-function getEffectiveUnitPrice(pkg, activePlan) {
+function getEffectiveUnitPrice(pkg, activePlan, sinavaKadar) {
+  // SINAVA-KADAR: 2027 — backend'deki computeUnitPriceForPackage ile AYNI
+  // öncelik sırası: bu plan kapsamdaysa (Sınava Kadar/LGS'ye Kadar) ve
+  // kademe sezonu aktifse, ekranda gösterilen VE tahsil edilen tutar DB'nin
+  // statik unitPrice'ı değil, canlı kademe fiyatından gelir. prepareOrder
+  // yine de bağımsız doğruluyor (getAllValidUnitPrices).
+  if (isSinavaKadarLabel(activePlan?.label) && sinavaKadar?.phase === "tier") {
+    return Math.round(sinavaKadar.tier.priceTL * 100);
+  }
   // Plan-seviyesi kampanya — backend'in verdiği campaignActive'e bağlı, bu
   // satır checkout'un GERÇEKTEN kampanya fiyatını göndermesini garanti eder.
   // prepareOrder yine de bağımsız doğruluyor (getAllValidUnitPrices).
@@ -169,6 +182,8 @@ export default function CoachingWizardOdeme() {
   // seçenek hiç çıkmıyor, yanlışlıkla yanlış tutarda otomatik çekim riskini
   // engelliyor.
   const [billingChoice, setBillingChoice] = useState("once");
+  // SINAVA-KADAR: 2027
+  const sinavaKadar = useSinavaKadar2027();
 
   // Deep-link koruması: Alan/Paket adımları atlanarak buraya gelinemez.
   useEffect(() => {
@@ -244,7 +259,7 @@ export default function CoachingWizardOdeme() {
 
   const cart = useMemo(() => {
     if (!pkg) return [];
-    const unitPrice = getEffectiveUnitPrice(pkg, activePlan);
+    const unitPrice = getEffectiveUnitPrice(pkg, activePlan, sinavaKadar);
     return [
       {
         slug: pkg.slug,
@@ -253,7 +268,7 @@ export default function CoachingWizardOdeme() {
         quantity: 1,
       },
     ];
-  }, [pkg, activePlan]);
+  }, [pkg, activePlan, sinavaKadar]);
 
   // Paketin kendi "features" listesi varsa (admin panelde girilmiş, gerçek
   // içerik) sitedeki genel "Dahil Olanlar" varsayılanı yerine onu göster —
@@ -338,6 +353,14 @@ export default function CoachingWizardOdeme() {
     const addressErrors = validateAddressSection(formData);
     const newErrors = { ...studentErrors, ...addressErrors };
     const { payable } = finalCalculations;
+
+    // SINAVA-KADAR: 2027 — 1 Mayıs 2027'den itibaren bu plan satın alınamaz;
+    // backend prepareOrder'da da reddedilir (SINAVA_KADAR_UNAVAILABLE), bu
+    // sadece daha erken ve anlaşılır bir mesajla durdurur.
+    if (isSinavaKadarLabel(activePlan?.label) && sinavaKadar?.phase === "unavailable") {
+      alert("Sınava Kadar seçeneği bu tarihten itibaren satın alınamıyor.");
+      return;
+    }
 
     if (!payable || isNaN(payable)) {
       alert("Geçersiz fiyat bilgisi, ödeme başlatılamadı.");
@@ -838,6 +861,26 @@ export default function CoachingWizardOdeme() {
                         Yeni yıl fiyatı ilk 4 hafta için geçerlidir.
                       </p>
                     )}
+                  </div>
+                )}
+
+                {/* SINAVA-KADAR: 2027 */}
+                {isSinavaKadarLabel(activePlan?.label) && sinavaKadar?.phase === "tier" && (
+                  <div className="rounded-xl p-3 border" style={{ background: "#E4F7F8", borderColor: "#19A9B7" }}>
+                    <p className="font-nunito font-bold text-sm" style={{ color: "#0B6976" }}>
+                      Sınava Kadar Koçluk · {trPrice(sinavaKadar.tier.priceTL)} TL · {sinavaKadar.tier.maxInstallment} taksite kadar
+                    </p>
+                    <p className="font-nunito text-xs mt-1" style={{ color: "#0B6976" }}>
+                      Aylık ödemeye göre {trPrice(sinavaKadar.tier.savingTL)} TL daha az.
+                    </p>
+                  </div>
+                )}
+                {/* SINAVA-KADAR: 2027 */}
+                {isSinavaKadarLabel(activePlan?.label) && sinavaKadar?.phase === "unavailable" && (
+                  <div className="rounded-xl p-3 border bg-[#fef2f2] border-red-200">
+                    <p className="font-nunito font-bold text-xs text-red-700">
+                      Sınava Kadar seçeneği bu tarihten itibaren satın alınamıyor. Lütfen paket seçimine dönüp başka bir plan seç.
+                    </p>
                   </div>
                 )}
 

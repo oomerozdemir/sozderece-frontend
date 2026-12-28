@@ -8,6 +8,8 @@ import CampaignCountdown from "./CampaignCountdown";
 import useCampaignCountdown from "../hooks/useCampaignCountdown";
 // KAMPANYA: yilbasi-2027
 import useYilbasiKampanyasi from "../hooks/useYilbasiKampanyasi";
+// SINAVA-KADAR: 2027
+import useSinavaKadar2027 from "../hooks/useSinavaKadar2027";
 import { toYouTubeEmbed } from "../utils/youtube";
 import {
   isPromoActive,
@@ -88,7 +90,44 @@ function durationNote(_pkg, activePlan) {
   return null;
 }
 
-function PriceDisplay({ pkg, activePlan, onCampaignExpire, showCountdown = true }) {
+// SINAVA-KADAR: 2027
+const isSinavaKadarLabel = (label) => label === "Sınava Kadar" || label === "LGS'ye Kadar";
+
+// SINAVA-KADAR: 2027 — "tier" fazında (1 Oca - 30 Nis 2027), eski üstü çizili
+// statik fiyat yerine gerçek karşılaştırmalı kademe fiyatı. "X taksitle ayda
+// 3.500 TL" gibi kesin bir aylık tutar iddiası KASITLI OLARAK yok — taksitli
+// ödemede bankanın vade farkı öğrenciye yansıdığı için (bkz. order.controller.js
+// #prepareOrder içindeki vade farkı notu) bu tutar garanti edilemez; sadece
+// toplam fiyat ve azami taksit SAYISI gösterilir.
+function SinavaKadarPriceBlock({ tier, monthlyPriceTL, duration }) {
+  const endDateText = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long" }).format(new Date(tier.endsAt));
+  const noteText = tier.nextMonthLabel
+    ? `Bu fiyat ${endDateText}'a kadar başlayanlar için geçerlidir. ${tier.nextMonthLabel}'de kalan süreye göre yeniden hesaplanır.`
+    : `Bu fiyat ${endDateText}'a kadar başlayanlar için geçerlidir. Bu tarihten sonra bu seçenek kapanır.`;
+  return (
+    <div>
+      <Amount amount={tier.priceTL.toLocaleString("tr-TR")} duration={duration} />
+      <div className="font-nunito font-bold text-[13px] mt-1" style={{ color: "#64748b" }}>
+        {tier.maxInstallment} taksite kadar
+      </div>
+      <div className="rounded-xl mt-3 p-3" style={{ background: "#F4F2FA" }}>
+        <div className="font-nunito text-[12px] leading-relaxed" style={{ color: "#475569" }}>
+          Aylık ödersen: {tier.maxInstallment} x {monthlyPriceTL.toLocaleString("tr-TR")} TL = {tier.monthlyEquivalentTL.toLocaleString("tr-TR")} TL
+          <br />
+          Sınava kadar paketle: {tier.priceTL.toLocaleString("tr-TR")} TL
+          <br />
+          <span className="font-bold" style={{ color: "var(--color-brand)" }}>
+            {tier.savingTL.toLocaleString("tr-TR")} TL daha az ödersin
+          </span>
+        </div>
+      </div>
+      <p className="font-nunito text-[12px] mt-2 mb-0" style={{ color: "#94a3b8" }}>{noteText}</p>
+      <p className="font-nunito font-bold text-[12px] mt-1 mb-0" style={{ color: "#64748b" }}>Fiyatın sınava kadar sabit, her ay yenileme yok.</p>
+    </div>
+  );
+}
+
+function PriceDisplay({ pkg, activePlan, onCampaignExpire, showCountdown = true, sinavaKadar }) {
   // Hook, Rules of Hooks uyumu için koşulsuz en üstte çağrılıyor — kampanya
   // aktif değilken remainingSeconds null geçiliyor, hook da null döndürüyor.
   const countdown = useCampaignCountdown({
@@ -126,6 +165,15 @@ function PriceDisplay({ pkg, activePlan, onCampaignExpire, showCountdown = true 
           )}
         </div>
       );
+    }
+
+    // SINAVA-KADAR: 2027 — bu plan "Sınava Kadar"/"LGS'ye Kadar" ise VE
+    // kademe sezonu aktifse (1 Oca - 30 Nis 2027), eski üstü çizili statik
+    // fiyat yerine gerçek karşılaştırmalı kademe fiyatı gösterilir. Diğer
+    // fazlarda (legacy/unavailable) bu dal hiç tetiklenmez, aşağıdaki mevcut
+    // davranış aynen çalışır.
+    if (isSinavaKadarLabel(activePlan.label) && sinavaKadar?.phase === "tier") {
+      return <SinavaKadarPriceBlock tier={sinavaKadar.tier} monthlyPriceTL={sinavaKadar.monthlyPriceTL} duration={activePlan.durationText} />;
     }
 
     // "Sınava Kadar" gibi bir plan sekmesi sabit bir fiyat yerine sınav
@@ -200,13 +248,21 @@ function PriceDisplay({ pkg, activePlan, onCampaignExpire, showCountdown = true 
   );
 }
 
-function PackageCard({ pkg, index, onCampaignExpire, yilbasiCampaign }) {
+function PackageCard({ pkg, index, onCampaignExpire, yilbasiCampaign, sinavaKadar }) {
   const [activePlanIdx, setActivePlanIdx] = useState(0);
   const [expanded, setExpanded] = useState(false);
 
-  const plans = Array.isArray(pkg.plans) ? pkg.plans : [];
+  const allPlans = Array.isArray(pkg.plans) ? pkg.plans : [];
+  // SINAVA-KADAR: 2027 — 1 Mayıs 2027'den itibaren ("unavailable" fazı) bu
+  // plan artık satın alınamaz; sekmesi de kendiliğinden kaybolur, deploy
+  // gerekmez. Diğer fazlarda (legacy/tier) hiçbir filtre uygulanmaz.
+  const plans =
+    sinavaKadar?.phase === "unavailable" ? allPlans.filter((p) => !isSinavaKadarLabel(p.label)) : allPlans;
   const hasPlanTabs = plans.length > 1;
   const activePlan = hasPlanTabs ? plans[activePlanIdx] : null;
+  const sinavaKadarIdx = plans.findIndex((p) => isSinavaKadarLabel(p.label));
+  const showSinavaKadarCrossSell =
+    hasPlanTabs && sinavaKadarIdx !== -1 && activePlanIdx !== sinavaKadarIdx && sinavaKadar?.phase === "tier";
   const planBadgeStyle = activePlan?.badge ? (PLAN_BADGE_COLORS[activePlan.badgeColor] || PLAN_BADGE_COLORS.green) : null;
 
   // "highlight: true" olan özellik girdileri checklist'e karışmaz — kartın
@@ -333,7 +389,19 @@ function PackageCard({ pkg, index, onCampaignExpire, yilbasiCampaign }) {
         </div>
       )}
 
-      <PriceDisplay pkg={pkg} activePlan={activePlan} onCampaignExpire={onCampaignExpire} showCountdown={showCountdown} />
+      <PriceDisplay pkg={pkg} activePlan={activePlan} onCampaignExpire={onCampaignExpire} showCountdown={showCountdown} sinavaKadar={sinavaKadar} />
+
+      {/* SINAVA-KADAR: 2027 */}
+      {showSinavaKadarCrossSell && (
+        <button
+          type="button"
+          onClick={() => setActivePlanIdx(sinavaKadarIdx)}
+          className="self-start text-left font-nunito font-bold text-[12px] mt-2 mb-0 border-none bg-transparent p-0 cursor-pointer hover:underline"
+          style={{ color: "var(--color-brand)" }}
+        >
+          Sınava kadar devam edeceksen ayda {sinavaKadar.tier.installmentMonthlyTL.toLocaleString("tr-TR")} TL'ye denk gelen paketi incele →
+        </button>
+      )}
 
       {planBadgeStyle && (
         <span
@@ -425,6 +493,8 @@ export default function PricingSection({ packages: packagesProp, onPackagesRefet
   const [video, setVideo] = useState(null);
   // KAMPANYA: yilbasi-2027
   const yilbasiCampaign = useYilbasiKampanyasi();
+  // SINAVA-KADAR: 2027
+  const sinavaKadar = useSinavaKadar2027();
 
   // Tek URL kaynağı: paylaşılan axios instance (bkz. utils/axios.js) —
   // önceden burada process.env.REACT_APP_API_URL ile ham fetch kullanılıyordu,
@@ -563,7 +633,7 @@ export default function PricingSection({ packages: packagesProp, onPackagesRefet
             {visible.length > 0 ? (
               <div className="pkg-grid">
                 {visible.map((pkg, i) => (
-                  <PackageCard key={pkg.slug} pkg={pkg} index={i} onCampaignExpire={refetchPackages} yilbasiCampaign={yilbasiCampaign} />
+                  <PackageCard key={pkg.slug} pkg={pkg} index={i} onCampaignExpire={refetchPackages} yilbasiCampaign={yilbasiCampaign} sinavaKadar={sinavaKadar} />
                 ))}
               </div>
             ) : (

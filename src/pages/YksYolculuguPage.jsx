@@ -7,6 +7,9 @@ import TopBar from "../components/TopBar";
 import Footer from "../components/Footer";
 import useCart from "../hooks/useCart";
 import Seo from "../components/Seo";
+// SINAVA-KADAR: 2027
+import useSinavaKadar2027 from "../hooks/useSinavaKadar2027";
+import SinavaKadarSezonBlogu from "../components/SinavaKadarSezonBlogu";
 
 const fadeUp = { initial: { opacity: 0, y: 30 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true }, transition: { duration: 0.55 } };
 const inp = "w-full px-4 py-3 rounded-xl border border-[#e5e7eb] text-sm text-[#0f172a] outline-none focus:border-page-navy focus:ring-2 focus:ring-page-navy/10 transition-all bg-white font-nunito";
@@ -156,6 +159,8 @@ export default function YksYolculuguPage() {
   const [formError, setFormError] = useState("");
   const offerRef = useRef(null);
   const formRef = useRef(null);
+  // SINAVA-KADAR: 2027
+  const sinavaKadar = useSinavaKadar2027();
 
   useEffect(() => {
     axios.get("/api/yks-content").then((r) => setContent(r.data)).catch(() => setContent(STATIC_FALLBACK));
@@ -923,6 +928,9 @@ export default function YksYolculuguPage() {
               </motion.div>
             </div>
           )}
+
+          {/* SINAVA-KADAR: 2027 */}
+          <SinavaKadarSezonBlogu tier={sinavaKadar?.tier} monthlyPriceTL={sinavaKadar?.monthlyPriceTL} pkgSlug="yks-kocluk-paketi" />
         </div>
       </section>
 
