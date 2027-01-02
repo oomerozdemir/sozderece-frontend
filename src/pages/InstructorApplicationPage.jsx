@@ -22,7 +22,7 @@ const CATEGORIES = [
 ];
 
 const CRITERIA = [
-  { title: "27 yaş altı", desc: "Öğrencilerle yakın bir yaş bandında, güncel sınav deneyimine sahip." },
+  { title: "24 yaş altı, 20.000 derece altı", desc: "Kendi alanında (TYT/AYT ya da ilgili sınavda) 20.000'in altında bir dereceye sahip olmak." },
   { title: "Güçlü iletişim", desc: "Öğrenciyle sağlıklı, güven veren bir bağ kurabilmek." },
   { title: "YKS / LGS'ye hâkimiyet", desc: "Sürecin işleyişini, konuları ve deneme kültürünü içeriden bilmek." },
   { title: "Takip deneyimi", desc: "Koçluk ya da öğrenci takibi konusunda daha önce çalışmış olmak." },
@@ -327,11 +327,11 @@ export default function InstructorApplicationPage() {
                     {age !== null && (
                       <p
                         className={`font-nunito text-xs mt-1.5 flex items-center gap-1.5 ${
-                          age >= 27 ? "text-[#b45309]" : "text-[#059669]"
+                          age >= 24 ? "text-[#b45309]" : "text-[#059669]"
                         }`}
                       >
-                        {age >= 27 ? <FaExclamationTriangle size={11} /> : <FaCheck size={11} />}
-                        Yaşın: {age}. {age >= 27 && "Koçlarımızda 27 yaş altı arıyoruz; yine de başvurabilirsin, ekip değerlendirir."}
+                        {age >= 24 ? <FaExclamationTriangle size={11} /> : <FaCheck size={11} />}
+                        Yaşın: {age}. {age >= 24 && "Koçlarımızda 24 yaş altı, kendi alanında 20.000 derece altı adaylar arıyoruz; yine de başvurabilirsin, ekip değerlendirir."}
                       </p>
                     )}
                   </div>
